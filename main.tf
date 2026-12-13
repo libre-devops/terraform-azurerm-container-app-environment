@@ -18,6 +18,11 @@ resource "azurerm_container_app_environment" "this" {
   mutual_tls_enabled                          = each.value.mutual_tls_enabled
   dapr_application_insights_connection_string = each.value.dapr_application_insights_connection_string
 
+  # azurerm 5 no longer infers the destination from the workspace (4.x did), and rejects a workspace
+  # without it, so the module sets it the way 4.x did: a workspace means log-analytics, none means
+  # no destination. An id only known after apply is fine, the provider checks the pair at apply.
+  logs_destination = each.value.log_analytics_workspace_id != null ? "log-analytics" : null
+
   dynamic "identity" {
     for_each = each.value.identity != null ? [each.value.identity] : []
 

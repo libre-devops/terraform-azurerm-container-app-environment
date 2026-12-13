@@ -5,10 +5,12 @@ variable "container_app_environments" {
     logs, an infrastructure subnet for VNet integration, workload profiles for dedicated
     compute, zone redundancy, and an internal load balancer for a private environment.
 
-    LOGS: pass log_analytics_workspace_id to ship container app console and system logs there;
-    without it the environment uses Azure Monitor only. VNET: infrastructure_subnet_id places the
-    environment in your VNet (the subnet needs a /23 or larger and the Microsoft.App delegation);
-    internal_load_balancer_enabled then makes the environment private (no public ingress).
+    LOGS: pass log_analytics_workspace_id to ship container app console and system logs there
+    (the module sets logs_destination = "log-analytics" for you, as azurerm 4 did); without it the
+    environment has no log destination, which the portal shows as streaming only.
+    VNET: infrastructure_subnet_id places the environment in your VNet (the subnet needs a /23 or
+    larger and the Microsoft.App delegation); internal_load_balancer_enabled then makes the
+    environment private (no public ingress).
     WORKLOAD PROFILES: the default is Consumption-only; add profiles for dedicated or GPU compute
     (a workload_profile with a Consumption entry is required alongside dedicated ones).
   DESC

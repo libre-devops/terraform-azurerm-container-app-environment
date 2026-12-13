@@ -28,6 +28,35 @@ run "fast_to_get_going" {
     condition     = length(azurerm_container_app_environment.this["cae-ldo-uks-tst-001"].workload_profile) == 0
     error_message = "No workload profiles by default (Consumption-only)."
   }
+
+  assert {
+    condition     = azurerm_container_app_environment.this["cae-ldo-uks-tst-001"].logs_destination == null
+    error_message = "Without a workspace there should be no log destination, as in azurerm 4."
+  }
+}
+
+# azurerm 5 no longer infers logs_destination from the workspace and rejects a workspace without it,
+# so the module must set log-analytics itself whenever a workspace is given.
+run "workspace_sets_log_analytics_destination" {
+  command = plan
+
+  variables {
+    container_app_environments = {
+      "cae-ldo-uks-tst-004" = {
+        log_analytics_workspace_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.OperationalInsights/workspaces/log-mock"
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_container_app_environment.this["cae-ldo-uks-tst-004"].logs_destination == "log-analytics"
+    error_message = "A workspace should set logs_destination to log-analytics."
+  }
+
+  assert {
+    condition     = azurerm_container_app_environment.this["cae-ldo-uks-tst-004"].log_analytics_workspace_id == "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.OperationalInsights/workspaces/log-mock"
+    error_message = "The workspace id should reach the environment."
+  }
 }
 
 # A VNet-integrated environment with a workspace, a workload profile, and zone redundancy.

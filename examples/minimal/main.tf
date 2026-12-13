@@ -1,4 +1,4 @@
-# Minimal call: one Consumption-only managed environment (Azure Monitor logs). Applied then
+# Minimal call: one Consumption-only managed environment (no log destination). Applied then
 # destroyed in one CI run.
 locals {
   location = lookup(var.regions, var.loc, "uksouth")
@@ -18,7 +18,7 @@ module "tags" {
 
 module "rg" {
   source  = "libre-devops/rg/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_groups = [{ name = local.rg_name, location = local.location, tags = module.tags.tags }]
 }

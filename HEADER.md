@@ -30,7 +30,7 @@ fast to get going, secure by default, flexible when it matters. This is the foun
 ```hcl
 module "container_app_environment" {
   source  = "libre-devops/container-app-environment/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -48,7 +48,8 @@ to feed straight into a container app module.
 
 - **Environments as a map.** Provision many environments in one call via `for_each`.
 - **Logs where you want them.** Pass `log_analytics_workspace_id` to ship container app console
-  and system logs to your workspace; without it the environment uses Azure Monitor only.
+  and system logs to your workspace; without it the environment has no log destination (streaming
+  only).
 - **Private when you need it.** `infrastructure_subnet_id` places the environment in your VNet
   (the subnet needs a /23 or larger with the `Microsoft.App` delegation), and
   `internal_load_balancer_enabled` then makes it fully private, a combination a validation
@@ -56,6 +57,18 @@ to feed straight into a container app module.
 - **Workload profiles.** The default is Consumption-only; add `workload_profiles` for dedicated
   or GPU compute. Zone redundancy and an identity (for pulling images or dapr telemetry) are
   there when you want them.
+
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 registers no resource providers by
+default, so the calling stack's provider block should list what it needs, for example
+`resource_providers_to_register = ["Microsoft.App"]`, plus `Microsoft.OperationalInsights` when you
+pass a workspace.
+
+No input changes. azurerm 5 stopped inferring the environment's `logs_destination` from
+`log_analytics_workspace_id` and now rejects a workspace without it, so the module sets
+`logs_destination = "log-analytics"` whenever a workspace is given and leaves it empty otherwise,
+which is what azurerm 4 did. An existing environment plans the same.
 
 ## Examples
 

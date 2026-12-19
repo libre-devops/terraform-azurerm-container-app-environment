@@ -1,5 +1,13 @@
 locals {
   rg = provider::azurerm::parse_resource_id(var.resource_group_id)
+
+  # System-assigned unless the caller says otherwise: identity = { type = "None" } opts out.
+  identities = {
+    for k, e in var.container_app_environments : k => (
+      e.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } :
+      e.identity.type == "None" ? null : e.identity
+    )
+  }
 }
 
 resource "azurerm_container_app_environment" "this" {
@@ -24,7 +32,7 @@ resource "azurerm_container_app_environment" "this" {
   logs_destination = each.value.log_analytics_workspace_id != null ? "log-analytics" : null
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = local.identities[each.key] == null ? [] : [local.identities[each.key]]
 
     content {
       type         = identity.value.type

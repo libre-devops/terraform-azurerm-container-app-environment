@@ -14,9 +14,8 @@
 
 # Terraform Azure Container App Environment
 
-Terraform module for the Azure Container Apps managed environment, in the Libre DevOps style:
-fast to get going, secure by default, flexible when it matters. This is the foundation a
-`libre-devops/container-app/azurerm` module deploys apps into.
+Azure Container Apps managed environments as a map, with logs, VNet integration and workload
+profiles. Apps deploy into them with `libre-devops/container-app/azurerm`.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-container-app-environment/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-container-app-environment/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-container-app-environment?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-container-app-environment/releases/latest)
@@ -55,8 +54,31 @@ to feed straight into a container app module.
   `internal_load_balancer_enabled` then makes it fully private, a combination a validation
   enforces so you cannot ask for a private environment with no subnet.
 - **Workload profiles.** The default is Consumption-only; add `workload_profiles` for dedicated
-  or GPU compute. Zone redundancy and an identity (for pulling images or dapr telemetry) are
-  there when you want them.
+  or GPU compute. Zone redundancy is there when you want it.
+- **A system identity by default.** Every environment gets a system-assigned managed identity (for
+  pulling images or dapr telemetry) unless `identity` is set: `{ type = "None" }` for none, or
+  `UserAssigned` and `"SystemAssigned, UserAssigned"` with `identity_ids`.
+  `identity_principal_ids` maps each environment to its system-assigned principal id.
+
+## Upgrading from 5.0.x to 5.1.0
+
+**System-assigned identity.** Every environment now gets a system-assigned managed identity unless
+`identity` is set. An existing environment that had no identity gets an in-place update that adds
+one on the next apply; the environment is not replaced. To keep an environment without one, set
+`identity = { type = "None" }` on it:
+
+```hcl
+container_app_environments = {
+  "cae-ldo-uks-prd-001" = {
+    identity = { type = "None" }
+  }
+}
+```
+
+An environment that already sets `identity` plans as it did on 5.0.x. 5.1.0 also checks at plan
+time what the provider or Azure refused at apply: `identity.type` must be `None`, `SystemAssigned`,
+`UserAssigned` or `"SystemAssigned, UserAssigned"`, and `identity_ids` is required for a
+`UserAssigned` type and not allowed for the others.
 
 ## Upgrading from 4.x
 

@@ -13,6 +13,8 @@ variable "container_app_environments" {
     environment private (no public ingress).
     WORKLOAD PROFILES: the default is Consumption-only; add profiles for dedicated or GPU compute
     (a workload_profile with a Consumption entry is required alongside dedicated ones).
+    IDENTITY: unset means SystemAssigned; { type = "None" } leaves the environment with no
+    identity; UserAssigned and "SystemAssigned, UserAssigned" take identity_ids.
   DESC
   type = map(object({
     log_analytics_workspace_id                  = optional(string)
@@ -23,6 +25,7 @@ variable "container_app_environments" {
     mutual_tls_enabled                          = optional(bool)
     dapr_application_insights_connection_string = optional(string)
 
+    # Identity. Unset means SystemAssigned; type "None" means no identity.
     identity = optional(object({
       type         = string
       identity_ids = optional(list(string))
@@ -45,6 +48,23 @@ variable "container_app_environments" {
       !coalesce(e.internal_load_balancer_enabled, false) || e.infrastructure_subnet_id != null
     ])
     error_message = "internal_load_balancer_enabled requires an infrastructure_subnet_id (a private environment must be VNet-integrated)."
+  }
+
+  validation {
+    condition = alltrue([
+      for e in values(var.container_app_environments) :
+      e.identity == null || contains(["None", "SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(e.identity.type, ""))
+    ])
+    error_message = "identity.type must be None, SystemAssigned, UserAssigned or \"SystemAssigned, UserAssigned\" (leave identity unset for SystemAssigned)."
+  }
+
+  validation {
+    condition = alltrue([
+      for e in values(var.container_app_environments) : e.identity == null ? true : (
+        strcontains(try(e.identity.type, ""), "UserAssigned") ? length(coalesce(try(e.identity.identity_ids, null), [])) > 0 : length(coalesce(try(e.identity.identity_ids, null), [])) == 0
+      )
+    ])
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for None or SystemAssigned."
   }
 }
 

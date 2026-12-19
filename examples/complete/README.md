@@ -74,8 +74,6 @@ module "container_app_environment" {
     (local.cae_name) = {
       log_analytics_workspace_id = module.log_analytics.workspace_ids[local.law_name]
 
-      identity = { type = "SystemAssigned" }
-
       # The Consumption profile turns this into a workload-profile environment (the structure that
       # can also host dedicated or GPU profiles) without provisioning any dedicated compute.
       workload_profiles = [

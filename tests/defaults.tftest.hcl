@@ -102,3 +102,65 @@ run "rejects_internal_lb_without_subnet" {
 
   expect_failures = [var.container_app_environments]
 }
+
+run "identity_unset_gives_system_assigned" {
+  command = plan
+
+  variables {
+    container_app_environments = {
+      "cae-ldo-uks-tst-005" = {}
+    }
+  }
+
+  assert {
+    condition     = azurerm_container_app_environment.this["cae-ldo-uks-tst-005"].identity[0].type == "SystemAssigned"
+    error_message = "An unset identity should give the environment a SystemAssigned identity."
+  }
+}
+
+run "identity_none_gives_no_identity_block" {
+  command = plan
+
+  variables {
+    container_app_environments = {
+      "cae-ldo-uks-tst-005" = { identity = { type = "None" } }
+    }
+  }
+
+  assert {
+    condition     = length(azurerm_container_app_environment.this["cae-ldo-uks-tst-005"].identity) == 0
+    error_message = "identity = { type = \"None\" } should leave the environment with no identity block."
+  }
+}
+
+run "user_assigned_identity_passes_through" {
+  command = plan
+
+  variables {
+    container_app_environments = {
+      "cae-ldo-uks-tst-005" = {
+        identity = {
+          type         = "UserAssigned"
+          identity_ids = ["/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-ldo-uks-tst-001/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-ldo-uks-tst-001"]
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = azurerm_container_app_environment.this["cae-ldo-uks-tst-005"].identity[0].type == "UserAssigned" && length(azurerm_container_app_environment.this["cae-ldo-uks-tst-005"].identity[0].identity_ids) == 1
+    error_message = "A UserAssigned identity and its identity_ids should pass through."
+  }
+}
+
+run "rejects_user_assigned_without_identity_ids" {
+  command = plan
+
+  variables {
+    container_app_environments = {
+      "cae-ldo-uks-tst-005" = { identity = { type = "UserAssigned" } }
+    }
+  }
+
+  expect_failures = [var.container_app_environments]
+}

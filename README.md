@@ -14,9 +14,8 @@
 
 # Terraform Azure Container App Environment
 
-Terraform module for the Azure Container Apps managed environment, in the Libre DevOps style:
-fast to get going, secure by default, flexible when it matters. This is the foundation a
-`libre-devops/container-app/azurerm` module deploys apps into.
+Azure Container Apps managed environments as a map, with logs, VNet integration and workload
+profiles. Apps deploy into them with `libre-devops/container-app/azurerm`.
 
 [![CI](https://github.com/libre-devops/terraform-azurerm-container-app-environment/actions/workflows/ci.yml/badge.svg)](https://github.com/libre-devops/terraform-azurerm-container-app-environment/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/libre-devops/terraform-azurerm-container-app-environment?sort=semver&label=release)](https://github.com/libre-devops/terraform-azurerm-container-app-environment/releases/latest)
@@ -55,8 +54,31 @@ to feed straight into a container app module.
   `internal_load_balancer_enabled` then makes it fully private, a combination a validation
   enforces so you cannot ask for a private environment with no subnet.
 - **Workload profiles.** The default is Consumption-only; add `workload_profiles` for dedicated
-  or GPU compute. Zone redundancy and an identity (for pulling images or dapr telemetry) are
-  there when you want them.
+  or GPU compute. Zone redundancy is there when you want it.
+- **A system identity by default.** Every environment gets a system-assigned managed identity (for
+  pulling images or dapr telemetry) unless `identity` is set: `{ type = "None" }` for none, or
+  `UserAssigned` and `"SystemAssigned, UserAssigned"` with `identity_ids`.
+  `identity_principal_ids` maps each environment to its system-assigned principal id.
+
+## Upgrading from 5.0.x to 5.1.0
+
+**System-assigned identity.** Every environment now gets a system-assigned managed identity unless
+`identity` is set. An existing environment that had no identity gets an in-place update that adds
+one on the next apply; the environment is not replaced. To keep an environment without one, set
+`identity = { type = "None" }` on it:
+
+```hcl
+container_app_environments = {
+  "cae-ldo-uks-prd-001" = {
+    identity = { type = "None" }
+  }
+}
+```
+
+An environment that already sets `identity` plans as it did on 5.0.x. 5.1.0 also checks at plan
+time what the provider or Azure refused at apply: `identity.type` must be `None`, `SystemAssigned`,
+`UserAssigned` or `"SystemAssigned, UserAssigned"`, and `identity_ids` is required for a
+`UserAssigned` type and not allowed for the others.
 
 ## Upgrading from 4.x
 
@@ -105,7 +127,7 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_container_app_environments"></a> [container\_app\_environments](#input\_container\_app\_environments) | Container app environments keyed by name. Fast to get going: an entry with just a name gets a<br/>Consumption-only environment. Flexible when it matters: wire a Log Analytics workspace for<br/>logs, an infrastructure subnet for VNet integration, workload profiles for dedicated<br/>compute, zone redundancy, and an internal load balancer for a private environment.<br/><br/>LOGS: pass log\_analytics\_workspace\_id to ship container app console and system logs there<br/>(the module sets logs\_destination = "log-analytics" for you, as azurerm 4 did); without it the<br/>environment has no log destination, which the portal shows as streaming only.<br/>VNET: infrastructure\_subnet\_id places the environment in your VNet (the subnet needs a /23 or<br/>larger and the Microsoft.App delegation); internal\_load\_balancer\_enabled then makes the<br/>environment private (no public ingress).<br/>WORKLOAD PROFILES: the default is Consumption-only; add profiles for dedicated or GPU compute<br/>(a workload\_profile with a Consumption entry is required alongside dedicated ones). | <pre>map(object({<br/>    log_analytics_workspace_id                  = optional(string)<br/>    infrastructure_subnet_id                    = optional(string)<br/>    infrastructure_resource_group_name          = optional(string)<br/>    internal_load_balancer_enabled              = optional(bool)<br/>    zone_redundancy_enabled                     = optional(bool)<br/>    mutual_tls_enabled                          = optional(bool)<br/>    dapr_application_insights_connection_string = optional(string)<br/><br/>    identity = optional(object({<br/>      type         = string<br/>      identity_ids = optional(list(string))<br/>    }))<br/><br/>    workload_profiles = optional(list(object({<br/>      name                  = string<br/>      workload_profile_type = string<br/>      minimum_count         = optional(number)<br/>      maximum_count         = optional(number)<br/>    })), [])<br/><br/>    tags = optional(map(string))<br/>  }))</pre> | `{}` | no |
+| <a name="input_container_app_environments"></a> [container\_app\_environments](#input\_container\_app\_environments) | Container app environments keyed by name. Fast to get going: an entry with just a name gets a<br/>Consumption-only environment. Flexible when it matters: wire a Log Analytics workspace for<br/>logs, an infrastructure subnet for VNet integration, workload profiles for dedicated<br/>compute, zone redundancy, and an internal load balancer for a private environment.<br/><br/>LOGS: pass log\_analytics\_workspace\_id to ship container app console and system logs there<br/>(the module sets logs\_destination = "log-analytics" for you, as azurerm 4 did); without it the<br/>environment has no log destination, which the portal shows as streaming only.<br/>VNET: infrastructure\_subnet\_id places the environment in your VNet (the subnet needs a /23 or<br/>larger and the Microsoft.App delegation); internal\_load\_balancer\_enabled then makes the<br/>environment private (no public ingress).<br/>WORKLOAD PROFILES: the default is Consumption-only; add profiles for dedicated or GPU compute<br/>(a workload\_profile with a Consumption entry is required alongside dedicated ones).<br/>IDENTITY: unset means SystemAssigned; { type = "None" } leaves the environment with no<br/>identity; UserAssigned and "SystemAssigned, UserAssigned" take identity\_ids. | <pre>map(object({<br/>    log_analytics_workspace_id                  = optional(string)<br/>    infrastructure_subnet_id                    = optional(string)<br/>    infrastructure_resource_group_name          = optional(string)<br/>    internal_load_balancer_enabled              = optional(bool)<br/>    zone_redundancy_enabled                     = optional(bool)<br/>    mutual_tls_enabled                          = optional(bool)<br/>    dapr_application_insights_connection_string = optional(string)<br/><br/>    # Identity. Unset means SystemAssigned; type "None" means no identity.<br/>    identity = optional(object({<br/>      type         = string<br/>      identity_ids = optional(list(string))<br/>    }))<br/><br/>    workload_profiles = optional(list(object({<br/>      name                  = string<br/>      workload_profile_type = string<br/>      minimum_count         = optional(number)<br/>      maximum_count         = optional(number)<br/>    })), [])<br/><br/>    tags = optional(map(string))<br/>  }))</pre> | `{}` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for all environments in this module. | `string` | n/a | yes |
 | <a name="input_resource_group_id"></a> [resource\_group\_id](#input\_resource\_group\_id) | Id of the resource group the environments live in; the module parses the name from it. | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags applied to all environments; per-environment tags override these. | `map(string)` | `{}` | no |
